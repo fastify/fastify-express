@@ -11,6 +11,15 @@ on:
           - patch
           - minor
           - major
+          - prepatch
+          - preminor
+          - premajor
+          - prerelease
+      preid:
+        description: 'Prerelease identifier (e.g. rc), used by the pre* bump types'
+        required: false
+        type: string
+        default: 'rc'
 
 permissions: {}
 
@@ -22,3 +31,5 @@ jobs:
     uses: fastify/workflows/.github/workflows/reusable-release.yml@6d3d0270cc69d31a846f126855fcb6306515ad33
     with:
       semver: ${{ inputs.semver }}
+      preid: ${{ inputs.preid }}
+      dist-tag: ${{ startsWith(inputs.semver, 'pre') && 'next' || 'latest' }}
