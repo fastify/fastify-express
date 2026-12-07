@@ -28,7 +28,7 @@ jobs:
     permissions:
       id-token: write # required for npm provenance via OIDC
       contents: write # required to push the release commit and the tag
-    uses: fastify/workflows/.github/workflows/reusable-release.yml@6d3d0270cc69d31a846f126855fcb6306515ad33
+    uses: fastify/workflows/.github/workflows/reusable-release.yml@d6ec17466850dc5fe492767fa066bf0911e88a29
     with:
       semver: ${{ inputs.semver }}
       preid: ${{ inputs.preid }}
