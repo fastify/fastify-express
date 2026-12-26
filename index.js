@@ -240,12 +240,19 @@ function fastifyExpress (fastify, options, next) {
   // empty parameter or wildcard value is ambiguous when one of them would
   // match the route's path with that value filled in, but not the request.
   function hasAmbiguousNestedMount (app, req) {
-    if (!Object.values(req.params).includes('')) {
+    const path = parseUrl(req.raw).pathname
+    const values = Object.values(req.params)
+    // An empty segment can also hide in a wildcard value (`/files//a`) or
+    // behind a later parameter with the same name.
+    const hasEmptySegment = path.includes('//') || req.params['*']?.endsWith('/')
+    if (!values.includes('') && !hasEmptySegment) {
       return false
     }
 
-    const path = parseUrl(req.raw).pathname
     return ['a', '1'].some(placeholder => {
+      if (hasEmptySegment && hasHiddenMount(app.router.stack, path, fillSegments(path, placeholder), true)) {
+        return true
+      }
       let filled = spellRoutePath(req.routeOptions.url, req.params, placeholder)
       if (ignoreDuplicateSlashes) {
         filled = removeDuplicateSlashes(filled)
@@ -408,6 +415,10 @@ function hasAmbiguousDynamicMount (matchers, rawRequest) {
     }
     return !matcher.express.test(path) && matcher.permissive.test(path)
   })
+}
+
+function fillSegments (path, placeholder) {
+  return path.replace(/\/(?=\/|$)/g, `/${placeholder}`)
 }
 
 function fillEmptySegments (path) {
