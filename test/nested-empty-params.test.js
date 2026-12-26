@@ -297,3 +297,48 @@ test('empty values do not bypass dynamic mounts inside an Express 4 Router or ap
     ['/express/1', 200]
   ])
 })
+
+test('empty segments do not bypass dynamic mounts when a route repeats a parameter name', async t => {
+  const instance = Fastify()
+  t.after(() => instance.close())
+  await instance.register(expressPlugin)
+
+  const router = express.Router()
+  router.use('/orgs/:orgId', deny)
+  router.use('/orgs/:orgId/files/:name.json', deny)
+  instance.use(router)
+
+  await instance.register(async function (scoped) {
+    scoped.get('/users/:id', async () => ({ secret: true }))
+    scoped.get('/files/:id.json', async () => ({ secret: true }))
+  }, { prefix: '/orgs/:id' })
+
+  await check(t, instance, [
+    ['/orgs/7/users/42', 401],
+    ['/orgs//users/42', 400],
+    ['/orgs/7/files/a.b.json', 401],
+    ['/orgs//files/a.b.json', 400],
+    ['/orgs//files/a.json', 400]
+  ])
+})
+
+test('empty segments in wildcard routes do not bypass dynamic mounts inside an Express Router', async t => {
+  const instance = Fastify()
+  t.after(() => instance.close())
+  await instance.register(expressPlugin)
+
+  const router = express.Router()
+  router.use('/api/users/:user', deny)
+  router.use('/files/:dir/:name', deny)
+  instance.use(router)
+
+  instance.get('/api/users/*', async () => ({ secret: true }))
+  instance.get('/files/*', async () => ({ secret: true }))
+
+  await check(t, instance, [
+    ['/api/users/alice', 401],
+    ['/api/users//alice', 400],
+    ['/files/a/b', 401],
+    ['/files/a/', 400]
+  ])
+})
