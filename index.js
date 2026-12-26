@@ -15,7 +15,9 @@ function fastifyExpress (fastify, options, next) {
   } = options
 
   const { initialConfig } = fastify
-  const routerOptions = initialConfig.routerOptions || {}
+  // Fastify always reports the router options it uses in initialConfig.routerOptions,
+  // top-level options included.
+  const { routerOptions } = initialConfig
   const duplicateSlashes = routerOption(initialConfig, 'ignoreDuplicateSlashes')
   const semicolonDelimiter = routerOption(initialConfig, 'useSemicolonDelimiter')
   // Express is handed the path normalized with an option on when the router
@@ -30,7 +32,7 @@ function fastifyExpress (fastify, options, next) {
       useSemicolonDelimiter: split
     })))
     .slice(1)
-  const caseSensitive = routerOptions.caseSensitive ?? initialConfig.caseSensitive
+  const caseSensitive = routerOptions.caseSensitive
 
   fastify.decorate('use', use)
   fastify[kMiddlewares] = []
@@ -962,7 +964,7 @@ function rewriteAnchors (source, unicodeSets, anchor) {
 }
 
 module.exports = fp(fastifyExpress, {
-  fastify: '5.x',
+  fastify: '6.x',
   name: '@fastify/express'
 })
 module.exports.default = fastifyExpress
