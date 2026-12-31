@@ -73,7 +73,7 @@
     "passport": "^0.7.0",
     "passport-http-bearer": "^1.0.1",
     "serve-static": "^2.2.0",
-    "tstyche": "^7.0.0"
+    "tstyche": "^8.0.0"
   },
   "dependencies": {
     "express": "^5.2.1",
