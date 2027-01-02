@@ -77,17 +77,19 @@ for (const [name, options, targets] of [
   })
 }
 
-// initialConfig.routerOptions holds `false` both for a routerOptions value set
-// to false, which the router uses, and for one left unset, where the router
-// uses the deprecated top-level option, so the plugin cannot tell which one
-// the router follows.
+// A routerOptions value set to false wins over the deprecated top-level option.
+// Fastify no longer reports a top-level useSemicolonDelimiter in initialConfig,
+// so the plugin follows routerOptions and `;` stays part of the path: the
+// middleware runs for every request that reaches a guarded route. It still
+// reports a top-level ignoreDuplicateSlashes next to the routerOptions value,
+// which the plugin treats as ambiguous, rejecting the requests that depend on it.
 for (const [name, options, targets] of [
   [
     'useSemicolonDelimiter',
     { useSemicolonDelimiter: true, routerOptions: { useSemicolonDelimiter: false } },
     [
-      ['/t/admin', 401], ['/t;x/admin', 400], ['/t/admin;x', 401],
-      ['/teams/a;x/admin', 400], ['/files/a;b', 200]
+      ['/t/admin', 401], ['/t;x/admin', 401], ['/t/admin;x', 404],
+      ['/teams/a;x/admin', 401], ['/files/a;b', 200]
     ]
   ],
   [
@@ -98,7 +100,12 @@ for (const [name, options, targets] of [
   [
     'useSemicolonDelimiter with case-insensitive routing',
     { useSemicolonDelimiter: true, routerOptions: { useSemicolonDelimiter: false, caseSensitive: false } },
-    [['/T/ADMIN', 401], ['/T;x/ADMIN', 400], ['/Files/a;b', 200]]
+    [['/T/ADMIN', 401], ['/T;x/ADMIN', 401], ['/Files/a;b', 200]]
+  ],
+  [
+    'ignoreDuplicateSlashes with case-insensitive routing',
+    { ignoreDuplicateSlashes: true, routerOptions: { ignoreDuplicateSlashes: false, caseSensitive: false } },
+    [['/T/ADMIN', 401], ['//ADMIN', 400], ['/Teams//ADMIN', 400], ['/Files/a', 200]]
   ]
 ]) {
   test(`a routerOptions ${name} turned off next to the deprecated top-level option does not bypass middleware`, async t => {
@@ -122,3 +129,21 @@ for (const [name, options, targets] of [
     }
   })
 }
+
+// With an ambiguous ignoreDuplicateSlashes, Express is handed the collapsed
+// path. A mount that matches the request only as it was written would then be
+// skipped for a route the router serves, so the request is rejected.
+test('an ambiguous ignoreDuplicateSlashes rejects a request that a mount matches only without collapsing', async t => {
+  const instance = Fastify({ ignoreDuplicateSlashes: true, routerOptions: { ignoreDuplicateSlashes: false } })
+  t.after(() => instance.close())
+  await instance.register(expressPlugin)
+
+  instance.use(/^\/teams\/\/admin/, deny)
+  instance.get('/teams/*', async () => ({ secret: true }))
+
+  const address = await instance.listen({ port: 0, host: '127.0.0.1' })
+  for (const [target, statusCode] of [['/teams//admin', 400], ['/teams/admin', 200]]) {
+    const response = await requestTarget(address, target)
+    t.assert.strictEqual(response.statusCode, statusCode, target)
+  }
+})
